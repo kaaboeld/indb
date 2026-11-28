@@ -1,5 +1,5 @@
 """
-Integration Tests for INDB 0.11.1
+Integration Tests for INDB 0.11.5
 End-to-end protocol testing.
 """
 
