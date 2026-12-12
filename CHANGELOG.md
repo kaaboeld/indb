@@ -1,8 +1,22 @@
 # Changelog
 
-Current release: **0.11.5**. Source of truth for the running version is `VERSION` in `core/constants.py`. Packed notes live in `releases/manifest.json`.
+Current release: **0.11.6**. Source of truth for the running version is `VERSION` in `core/constants.py`. Packed notes live in `releases/manifest.json`.
 
-GitHub Release: https://github.com/kaaboeld/indb/releases/tag/v0.11.5 (`indb-latest.zip`). 1.0.0 has not been cut.
+GitHub Release: https://github.com/kaaboeld/indb/releases/tag/v0.11.6 (`indb-latest.zip`). 1.0.0 has not been cut.
+
+---
+
+## 0.11.6 — Key stays off the data disk
+
+**Date:** 2026-12-12
+
+The storage master key is no longer a plain `indb.key` beside the database.
+
+- `VERSION` in `core/constants.py` is `0.11.6`
+- Key order: `INDB_MASTER_KEY_B64`, then `INDB_MASTER_KEY`, then the OS keyring (service `indb`, account `master-key`)
+- A missing key stops startup. The engine does not create a key file.
+
+Latest: https://github.com/kaaboeld/indb/releases/tag/v0.11.6
 
 ---
 

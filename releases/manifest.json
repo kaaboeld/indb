@@ -1,8 +1,21 @@
 {
-  "current": "0.11.5",
-  "published": "0.11.5",
+  "current": "0.11.6",
+  "published": "0.11.6",
   "latest": "https://github.com/kaaboeld/indb/releases/latest",
   "releases": [
+    {
+      "version": "0.11.6",
+      "title": "INDB 0.11.6",
+      "date": "2026-12-12",
+      "git": "283c69a",
+      "image": "indb:0.11.6",
+      "notes": [
+        "Master key is no longer a plain file beside the database."
+      ],
+      "packed_at": "2026-12-12T07:17:00Z",
+      "download": "https://github.com/kaaboeld/indb/releases/download/v0.11.6/indb-latest.zip",
+      "latest": "https://github.com/kaaboeld/indb/releases/latest"
+    },
     {
       "version": "0.11.5",
       "title": "INDB 0.11.5",
