@@ -21,25 +21,12 @@ from storage.format import (
 
 def load_key() -> bytes:
     """
-    Load Master Key.
-    Priority:
-    1. INDB_MASTER_KEY_B64 (Env Var) - required in production
-    2. INDB_MASTER_KEY (Env Var, legacy plain text)
-    3. indb.key (Local File) - Dev/Standalone default
-    4. Generate a new key file (first run, development only)
-    """
-    key = load_master_key(KEY_FILE)
-    if key:
-        return key
+    Load the master key. Never writes a key file next to the database.
 
-    logger.warning(
-        "Generating new Master Key at %s — back up this file!", KEY_FILE
-    )
-    key = FileEncryptor.generate_master_key()
-    ensure_data_dir()
-    with open(KEY_FILE, "wb") as f:
-        f.write(key)
-    return key
+    Priority lives in core.secrets.load_master_key:
+    INDB_MASTER_KEY_B64, then INDB_MASTER_KEY, then the OS keyring.
+    """
+    return load_master_key()
 
 MASTER_KEY = load_key()
 

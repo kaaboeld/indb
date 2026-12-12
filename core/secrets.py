@@ -17,13 +17,15 @@ import base64
 import logging
 import os
 import secrets as _secrets
-from typing import Dict, Optional
+from typing import Dict
 
 logger = logging.getLogger("indb.secrets")
 
 PRODUCTION_ENVS = {"production", "prod", "staging"}
 
 MASTER_KEY_BYTES = 32
+KEYRING_SERVICE = "indb"
+KEYRING_USER = "master-key"
 
 _ephemeral: Dict[str, str] = {}
 
@@ -65,20 +67,58 @@ def require_secret(name: str, purpose: str) -> str:
     return _ephemeral[name]
 
 
-def load_master_key(key_file: Optional[str] = None) -> bytes:
+def _decode_master_key(raw: bytes, source: str) -> bytes:
+    if len(raw) != MASTER_KEY_BYTES:
+        raise RuntimeError(
+            f"{source} is {len(raw)} bytes, expected {MASTER_KEY_BYTES}"
+        )
+    return raw
+
+
+def _key_from_keyring() -> bytes:
+    """Read the master key from the OS keyring. Never creates an entry."""
+    try:
+        import keyring
+    except ImportError as exc:
+        raise RuntimeError(
+            "Master key is missing. Set INDB_MASTER_KEY_B64 or INDB_MASTER_KEY, "
+            "or install the keyring package and store the key in the OS keyring "
+            f"(service {KEYRING_SERVICE!r}, account {KEYRING_USER!r}, "
+            "base64 of 32 raw bytes). A plain key file next to the database is not used."
+        ) from exc
+    try:
+        stored = keyring.get_password(KEYRING_SERVICE, KEYRING_USER)
+    except Exception as exc:
+        raise RuntimeError(
+            "Master key is not in the environment and the OS keyring could not be read "
+            f"({exc}). Set INDB_MASTER_KEY_B64. A plain key file next to the database is not used."
+        ) from exc
+    if not stored or not stored.strip():
+        raise RuntimeError(
+            "Master key is missing. Set INDB_MASTER_KEY_B64 or INDB_MASTER_KEY, "
+            f"or store it in the OS keyring as service {KEYRING_SERVICE!r}, "
+            f"account {KEYRING_USER!r} (base64 of 32 raw bytes). "
+            "Refusing to create a plain key file next to the database."
+        )
+    try:
+        raw = base64.b64decode(stored.strip(), validate=True)
+    except Exception as exc:
+        raise RuntimeError(
+            f"OS keyring entry {KEYRING_SERVICE}/{KEYRING_USER} is not valid base64: {exc}"
+        ) from exc
+    return _decode_master_key(raw, f"OS keyring entry {KEYRING_SERVICE}/{KEYRING_USER}")
+
+
+def load_master_key() -> bytes:
     """
     Resolve the AES-256-GCM master key of the storage engine.
 
     Priority:
-        1. INDB_MASTER_KEY_B64 — base64 of 32 raw bytes (preferred everywhere)
-        2. INDB_MASTER_KEY     — legacy plain text of exactly 32 characters
-        3. key_file            — file on disk or on a mounted volume
+        1. INDB_MASTER_KEY_B64 — base64 of 32 raw bytes
+        2. INDB_MASTER_KEY     — legacy plain text of exactly 32 bytes
+        3. OS keyring          — service "indb", account "master-key", same base64
 
-    Returns b"" when nothing is found, leaving key generation to the caller. The
-    file path stays valid in production on purpose: an existing deployment keeps
-    its key on the data volume, and silently replacing it would make the store
-    unreadable. Migrating that key into INDB_MASTER_KEY_B64 is a deliberate step,
-    not something to infer at boot.
+    Raises RuntimeError when no key is available. Does not read or write a key file.
     """
     b64 = os.getenv("INDB_MASTER_KEY_B64", "").strip()
     if b64:
@@ -86,11 +126,7 @@ def load_master_key(key_file: Optional[str] = None) -> bytes:
             raw = base64.b64decode(b64, validate=True)
         except Exception as exc:
             raise RuntimeError(f"INDB_MASTER_KEY_B64 is not valid base64: {exc}") from exc
-        if len(raw) != MASTER_KEY_BYTES:
-            raise RuntimeError(
-                f"INDB_MASTER_KEY_B64 decodes to {len(raw)} bytes, expected {MASTER_KEY_BYTES}"
-            )
-        return raw
+        return _decode_master_key(raw, "INDB_MASTER_KEY_B64")
 
     legacy = os.getenv("INDB_MASTER_KEY", "")
     if legacy:
@@ -105,29 +141,7 @@ def load_master_key(key_file: Optional[str] = None) -> bytes:
         )
         return raw
 
-    if key_file and os.path.exists(key_file):
-        if is_production():
-            logger.warning(
-                "Master key read from %s. This works, but a key on a volume cannot be "
-                "rotated or audited like a secret — migrate it to INDB_MASTER_KEY_B64.",
-                key_file,
-            )
-        return key_file_bytes(key_file)
-
-    if is_production():
-        logger.error(
-            "No master key in the environment and no key file at %s — a NEW key is about "
-            "to be generated, which cannot decrypt any pre-existing store. If this "
-            "deployment already had data, stop and set INDB_MASTER_KEY_B64 instead.",
-            key_file,
-        )
-
-    return b""
-
-
-def key_file_bytes(path: str) -> bytes:
-    with open(path, "rb") as handle:
-        return handle.read()
+    return _key_from_keyring()
 
 
 def generate_master_key_b64() -> str:

@@ -14,6 +14,7 @@ pydantic-settings
 
 # Security & Crypto
 cryptography
+keyring
 passlib
 bcrypt  # imported directly by auth/security.py for password hashing
 python-jose[cryptography]
