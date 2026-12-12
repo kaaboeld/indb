@@ -30,28 +30,8 @@ from storage.format import (
 HEADER_SIZE = 9  # MAGIC(4) + VERSION(1) + CRC32(4)
 
 async def load_key_async() -> bytes:
-    """
-    Load Master Key asynchronously.
-    Priority:
-    1. INDB_MASTER_KEY_B64 (Env Var) - required in production
-    2. INDB_MASTER_KEY (Env Var, legacy plain text)
-    3. indb.key (Local File)
-    4. Generate a new key file (first run, development only)
-    """
-    key = load_master_key()
-    if key:
-        return key
-
-    if os.path.exists(KEY_FILE):
-        async with aiofiles.open(KEY_FILE, "rb") as f:
-            return await f.read()
-
-    print(f"Security Notice: Generating new Master Key ({KEY_FILE}). Backup this file!")
-    key = FileEncryptor.generate_master_key()
-    ensure_data_dir()
-    async with aiofiles.open(KEY_FILE, "wb") as f:
-        await f.write(key)
-    return key
+    """Same key as the synchronous engine. Never writes a key file."""
+    return load_master_key()
 
 
 async def save_encrypted_async(events: List[Dict[str, Any]], master_key: bytes) -> None:

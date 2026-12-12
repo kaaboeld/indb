@@ -10,7 +10,7 @@ import hashlib
 from pathlib import Path
 from typing import Dict, Any
 
-from storage.binary import load_decrypted, MASTER_KEY, DB_FILE, KEY_FILE
+from storage.binary import load_decrypted, MASTER_KEY, DB_FILE
 from core.encryption import FileEncryptor
 from core.event import Event
 
@@ -22,13 +22,8 @@ class TestDataIntegrity:
     """Test data integrity and consistency"""
     
     def test_master_key_exists(self):
-        """Verify master encryption key exists"""
-        assert os.path.exists(KEY_FILE), f"Master key not found: {KEY_FILE}"
-        
-        # Verify key is valid length
-        with open(KEY_FILE, 'rb') as f:
-            key = f.read()
-        assert len(key) >= 32, "Master key too short (must be 32+ bytes)"
+        """The master key is 32 bytes from the environment or the OS keyring, not a generated file."""
+        assert len(MASTER_KEY) == 32, "Master key must be 32 bytes"
     
     def test_database_file_integrity(self):
         """Verify database file integrity"""
